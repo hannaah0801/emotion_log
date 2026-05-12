@@ -17,7 +17,7 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!guidance) return;
-    setStatusMsg("引导已生成，页面已为你滚动到下方。");
+    setStatusMsg("已在下方生成引导。");
     const clearStatus = window.setTimeout(() => setStatusMsg(null), 5000);
     let innerRaf = 0;
     const outerRaf = requestAnimationFrame(() => {
@@ -63,7 +63,7 @@ export default function HomePage() {
             今日心情
           </h1>
           <p className="text-sm text-muted-foreground leading-relaxed max-w-sm mx-auto">
-            分清「外界客观发生了什么」和「中界里加戏、灾难化的推断」，会更理解自己的情绪，也更容易与它共处。
+            写下来，再把「脑子里的故事」和「能对上号的事实」分开看一眼。
           </p>
         </header>
 
@@ -90,7 +90,7 @@ export default function HomePage() {
             每一次记录，都是与自己的对话
           </p>
           <p className="text-[11px] text-muted-foreground/50 leading-relaxed max-w-sm mx-auto">
-            引导文案由本地规则生成，不能替代持证心理咨询或医疗；若你感到难以承受，请向身边信任的人或专业机构求助。
+            若你感到难以承受，请向身边信任的人或专业机构求助。
           </p>
         </footer>
       </div>

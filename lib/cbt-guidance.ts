@@ -4,187 +4,188 @@ export type EmotionPayload = {
   thought: string;
 };
 
+/** 极简三段：共情一句 · 事实与故事 · 2–3 条视角（禁学术标题与禁词） */
 export type CbtGuidance = {
-  empathy: string;
-  externalTitle: string;
-  externalBody: string;
-  middleTitle: string;
-  middleBody: string;
-  middleTags: string[];
-  bodyBridgeTitle: string;
-  bodyBridgeBody: string;
-  alternativesTitle: string;
-  alternatives: string[];
-  coexistTitle: string;
-  coexistBody: string;
-  closing: string;
+  p1: string;
+  p2: string;
+  bullets: string[];
 };
 
-function bookend(text: string): string {
-  const t = text.trim();
+function clip(s: string, max = 52): string {
+  const t = s.trim().replace(/\s+/g, " ");
   if (!t) return "";
-  return t.length > 220 ? `「${t.slice(0, 220)}……」` : `「${t}」`;
+  return t.length > max ? `${t.slice(0, max)}…` : t;
 }
 
-/** 从念头里轻量识别常见的「中界」加工方式（非诊断） */
-function detectMiddlePatterns(thought: string): string[] {
+type Scene =
+  | "interview"
+  | "message"
+  | "work"
+  | "peer"
+  | "family"
+  | "default";
+
+function detectScene(e: string, t: string): Scene {
+  const blob = `${e}\n${t}`;
+  if (/面试|Offer|offer|薪资|年包|package|HC|hc|Gap|gap|二面|一面|业务面|面试官|谈薪|编制/i.test(blob)) {
+    return "interview";
+  }
+  if (/不回|没回|已读|消息|微信|短信|电话/i.test(blob)) return "message";
+  if (/领导|老板|同事|批评|方案|项目|绩效|会议|交付/i.test(blob)) return "work";
+  if (/朋友|闺蜜|室友|伴侣|对象|分手|喜欢|爱|冷落|忽略|疏远/i.test(blob)) {
+    return "peer";
+  }
+  if (/父母|家人|妈|爸|亲戚/i.test(blob)) return "family";
+  return "default";
+}
+
+function buildP1(payload: EmotionPayload, scene: Scene): string {
+  const { event, body, thought } = payload;
+  const b = clip(body, 40);
+  const hasBody = !!body.trim();
+
+  if (scene === "interview") {
+    const head =
+      "连着在面试里扛到最后一关却被卡住，那种窒息和沮丧很真实，不是你在「矫情」。";
+    if (hasBody) {
+      return `${head}${b ? `你说到${b}，身体往往比嘴更诚实，它在替你顶住这些压力。` : ""}`;
+    }
+    return head;
+  }
+
+  if (scene === "message") {
+    const head = "等一条消息却把心悬在半空，这种难受很常见。";
+    if (hasBody) return `${head}${b ? `${b}，也值得你先照顾一下。` : ""}`;
+    return head;
+  }
+
+  if (scene === "work") {
+    const head = "职场里被点名、被对比，很容易一下子把人拽进自我怀疑里。";
+    if (hasBody) return `${head}${b ? `你觉察到${b}，这本身就是在保护自己。` : ""}`;
+    return head;
+  }
+
+  if (scene === "peer") {
+    const head = "关系里一冷一热，最容易让人往最坏的方向想。";
+    if (hasBody) return `${head}${b ? `${b}，先别急着怪自己。` : ""}`;
+    return head;
+  }
+
+  if (scene === "family") {
+    const head = "和家人撞在一起，委屈和火气常常一起来。";
+    if (hasBody) return `${head}${b ? `${b}，先喘口气也不丢人。` : ""}`;
+    return head;
+  }
+
+  if (hasBody) {
+    return `此刻不好受是真的；${b}，身体往往比道理更早知道你在经历什么。`;
+  }
+  if (thought.trim()) {
+    return "心里那团乱很真实，你不是在「想太多」，你只是真的在意。";
+  }
+  if (event.trim()) {
+    return "能把事情先写下来，本身就需要一点力气；你已经在试着把自己捞回来一点。";
+  }
+  return "此刻不好受，也很正常。";
+}
+
+function buildP2(payload: EmotionPayload, scene: Scene): string {
+  const { event, thought } = payload;
   const t = thought.trim();
-  if (!t) return [];
-  const tags: string[] = [];
-  if (/他觉得|她认为|一定讨厌|烦我|不想理|针对我|看不惯我/i.test(t)) {
-    tags.push("读心式推断（把猜测当成已发生的事实）");
+  const ev = event.trim();
+
+  const story = t ? `你脑子里的故事，可能包括：${clip(t, 56)}` : "你脑子里的故事，此刻也许把结局写得很死。";
+  const storyClose = "——这更像极伤心时会写下的最坏版本，不是全部真相。";
+
+  if (ev) {
+    const fact = `事实是：${clip(ev, 72)}`;
+    return `${story}${storyClose}\n${fact}`;
   }
-  if (/完了|完蛋|彻底|再也|永远不会|注定/i.test(t)) {
-    tags.push("灾难化 / 算命式预言（把可能性说成定局）");
+
+  if (t) {
+    return `${story}${storyClose}\n你现在还缺一段能拿去核对的事实描述；等心静一点，补一句「谁、做了什么」就好。`;
   }
-  if (/总是|一定|永远|百分百|谁都|每次|一无是处|最糟/i.test(t)) {
-    tags.push("绝对化 / 过度概括（用「总是/一定」盖棺定论）");
-  }
-  if (/丢死人了|没脸|我不配|我不行|我很烂/i.test(t)) {
-    tags.push("自我攻击式标签（用一件事定义整个人）");
-  }
-  if (/应该|必须|不能不|凭什么/i.test(t)) {
-    tags.push("「应该」思维（用僵硬规则压自己或他人）");
-  }
-  if (tags.length === 0) {
-    tags.push("念头里的「解释」往往比事实跑得更快——值得单独拎出来看");
-  }
-  return tags;
+
+  return "先把故事和事实分开写，你已经走在对的路上了；事实越具体，心里的故事就越难一口咬死。";
 }
 
-function eventLooksInterpretive(event: string): boolean {
-  return /肯定|觉得|一定|讨厌我|针对我|故意|不想理|不爱我|不在乎/i.test(event);
-}
-
-function pickAlternatives(event: string, thought: string): string[] {
+function buildBullets(payload: EmotionPayload, scene: Scene): string[] {
+  const { event, thought } = payload;
   const blob = `${event}\n${thought}`;
 
-  if (/不回|没回|已读|消息|微信|短信|电话/i.test(blob)) {
+  if (scene === "interview") {
+    const base = [
+      "年包/编制在不少团队里确实卡得很死，这常常是流程与预算问题，不等于对你个人的终审。",
+      "业务负责人愿意把你推进到后面几轮，本身就是对你能力的背书。",
+      "今晚先睡好一点，比再骂自己一遍，更能保住你下一场的力气。",
+    ];
+    if (/伴侣|对象|喜欢|爱/i.test(blob)) {
+      base[1] =
+        "如果一张 Offer 或一次卡点就要重写你们的关系，那这段关系本身也值得你用更清醒的标尺再看一眼。";
+    }
+    return base;
+  }
+
+  if (/伴侣|对象|喜欢|爱|分手/i.test(blob)) {
     return [
-      "对方暂时没有回应，可能原因很多：在忙、情绪不佳、习惯晚回、没看到信息，或正在组织语言——**未必**与你「是否被讨厌」直接挂钩。",
-      "就算关系里真有摩擦，也通常是一连串互动与误会的结果，很少单靠「不回消息」这一件事就下定论。",
-      "此刻的不安是真实的，你可以先照顾身体节奏（呼吸、喝水、走动），再决定要不要、以及何时用清晰、简短的方式表达你的需要。",
+      "如果一张 Offer 或一次挫折就要重写你们的关系，那这段关系本身也值得你用更清醒的标尺再看一眼。",
+      "对方此刻的反应，未必和你写下的那个最坏版本一样糟。",
+      "先把自己安顿好（吃饭、睡觉、走动），比急着下结论更保护你。",
+    ].slice(0, 3);
+  }
+
+  if (scene === "message") {
+    return [
+      "没回消息的原因很多：忙、累、没看到、在组织语言——不一定等于你「被讨厌」。",
+      "就算关系里真有摩擦，也很少只靠一条消息就定生死。",
+      "先喝口水、走两步，再决定要不要用一句很短的话表达你的需要。",
     ];
   }
 
-  if (/领导|老板|同事|批评|方案|项目|绩效|会议/i.test(blob)) {
+  if (scene === "work") {
     return [
-      "职场反馈往往同时涉及任务标准、团队压力与对方表达方式——**被指出问题**，不等于**你整个人被否定**。",
-      "可以试着把「这次交付哪里不符合预期」拆成可核对的事实，再单独看「我是否永远做不好」——后者常常是疲惫时的过度概括。",
-      "如果你愿意，之后可以选一位你信任的人，用第三人称复述情境，听听另一种描述方式，常会松动「只有我最糟」的念头。",
+      "被指出问题，多半是标准与协作在起作用，不等于你整个人被否定。",
+      "把「哪里不符合预期」拆成可核对的一句事实，往往比自我定罪更省力。",
+      "找一位你信任的人用第三人称复述一遍，常会发现自己讲得太狠了。",
     ];
   }
 
-  if (/朋友|闺蜜|室友|冷落|忽略|疏远/i.test(blob)) {
+  if (scene === "peer") {
     return [
-      "关系里的距离感，有时来自对方的生活变化、压力或沟通风格，**不一定**代表你在 ta 心里「突然变得不重要」。",
-      "你也可以问问自己：除了这段互动，最近是否还有别的线索（例如对方曾表达过的困难）？把线索摊开，有助于从「单一灾难解释」里走出来。",
-      "无论结果如何，你此刻的失落都值得被认真对待——允许情绪在，同时给自己留一点观察与核对的余地。",
+      "距离感有时来自对方的生活压力或沟通习惯，不一定等于你突然变得不重要。",
+      "除了这段互动，还有没有别的线索？把线索摊开，故事就不只剩一个版本。",
+      "你此刻的失落可以成立，同时也允许自己留一点核对的余地。",
     ];
   }
 
-  if (/父母|家人|妈|爸|亲戚/i.test(blob)) {
+  if (scene === "family") {
     return [
-      "家庭互动里，代际观念、表达方式、边界感常常纠缠在一起——**冲突发生了**，不等于**爱完全消失**，也不等于**你必须立刻原谅或立刻决裂**。",
-      "有时家人的反应来自他们自身的焦虑或习惯，而不是对你「整个人」的审判；分清这一点，能减轻一点自责。",
-      "你可以先稳住自己的呼吸与节奏，再决定：此刻需要休息、需要倾诉，还是需要一段有边界的沟通——三种都是合理选择。",
+      "冲突发生了，不等于爱必须立刻清零，也不等于你必须立刻原谅或立刻决裂。",
+      "有些反应来自家人的焦虑与习惯，而不是对你整个人的审判。",
+      "先稳住呼吸与睡眠，再决定此刻要休息、倾诉，还是有边界的沟通。",
     ];
   }
 
-  if (/不够好|失败|丢人|永远|总是|一定/.test(thought)) {
+  if (/不够好|我不配|永远|总是|一定|完蛋|活该/i.test(thought)) {
     return [
-      "「总是 / 永远 / 一定」这类词，常常是痛苦时的**思维捷径**；现实世界更常见的是：有时顺利、有时磕绊，而你仍在学习与调整。",
-      "一次情境里的感受，哪怕很强烈，也通常**不足以定义**你的全部价值或未来。",
-      "试着把「我这个人」与「我这次的表现 / 这次被触发的感受」轻轻分开——后者可以复盘与改进，前者值得被温柔地托住。",
+      "「总是/一定/永远」常常是累极了时的口癖，不等于现实已经盖章。",
+      "一次情境再痛，也很少能定义你整个人、整个人生。",
+      "把「我这次很难受」和「我一辈子就这样」轻轻分开，你会少一点窒息。",
     ];
   }
 
   return [
-    "除了你此刻最先想到的解释，现实里往往还存在其它可能：对方的状态、信息不完整、时机巧合、或你们尚未说清的需求。",
-    "情绪会推动大脑讲「最糟版本的故事」来保护你；这很人性，但故事**不等于**已发生的全部事实。",
-    "与情绪共存，可以从小处开始：命名它（例如「这是焦虑 / 委屈」）、把呼吸放慢一点，再决定下一步要不要行动、何时行动。",
-  ];
-}
-
-function buildEmpathy({ event, body, thought }: EmotionPayload): string {
-  const parts: string[] = [];
-
-  parts.push(
-    "谢谢你愿意把这些写下来。能停下来整理自己，本身就需要勇气；你已经在用更温柔的方式对待自己了。"
-  );
-
-  if (body) {
-    parts.push(
-      `你说到身体层面的感受：${bookend(body)}躯体往往比语言更早接收到压力——这些讯号不是「矫情」，而是值得被认真听见的真实反应。`
-    );
-  }
-
-  if (thought) {
-    parts.push(
-      `你心里闪过的念头：${bookend(thought)}先不评判它对不对，我们把它当作「中界」里冒出来的声音：它很真实，但它不等同于外界已经盖章的事实。`
-    );
-  }
-
-  if (!body && !thought && event) {
-    parts.push(
-      `你先把事情本身记了下来：${bookend(event)}当情绪还在翻涌时，能先锚定在「发生了什么」，已经是很稳的一步。`
-    );
-  }
-
-  if (!body && !thought && !event) {
-    parts.push("你愿意打开这个空间，本身就是在照顾自己的情绪需求。");
-  }
-
-  return parts.join("");
-}
-
-function buildExternalBody({ event }: EmotionPayload): string {
-  if (event.trim()) {
-    let text = `下面这一段，尽量用「摄像机能拍到的、第三者也能复述」的标准来写——它偏向**外界客观线索**：${bookend(event)}`;
-    if (eventLooksInterpretive(event)) {
-      text +=
-        "\n\n我注意到这里也夹杂了一些「解读/读心」式的词——这很常见。若你愿意，可以把纯事实再拆一句（例如把「他针对我」改成「他当众指出了我方案里的两处问题」），会更容易和后面的「中界加戏」分开。";
-    }
-    text +=
-      "\n\n外界事实通常更「小」、更具体；它不负责解释对方动机，也不负责预测未来。";
-    return text;
-  }
-  return "这一栏暂时空白也没关系。若你愿意，可以之后再补上一两句「谁、在何时、做了什么、说了什么」——越具体，越容易把**外界**与**中界**分开。";
-}
-
-function buildMiddleBody({ thought }: EmotionPayload): string {
-  if (thought.trim()) {
-    return `「中界」可以理解成：情绪上来后，大脑为了「保护你、解释你」而自动补上的剧情。你写下的念头，更像这一层：${bookend(thought)}它往往包含推断、评价、预言——它们可以很强，但**仍然不是外界已发生的全部真相**。把它写出来，本身就是削弱它掌控力的一步：你开始有位置去观察它，而不是被它一口吞掉。`;
-  }
-  return "你还没有写下脑海里具体的句子——这很常见。中界常常表现为：读心（「他肯定…」）、算命（「以后一定…」）、灾难化（「完了全完了」）、绝对化（「我总是…」）。下次若愿意，把它们原样记下来，会更容易分辨「加戏」从哪里开始。";
-}
-
-function buildBodyBridge({ body }: EmotionPayload): string {
-  if (body.trim()) {
-    return `身体感受：${bookend(body)}它们往往对应着真实的压力与需求。把它们与「中界的剧情」放在一起看：并不是要你否定身体，而是帮助你理解——**情绪有来源**，你可以同时照顾身体，又不必把每一个念头都当成判决书。`;
-  }
-  return "你也可以在情绪强烈时，先问身体：哪里紧、哪里闷、想不想休息——这常常是回到当下、与情绪共处的最短路径。";
+    "除了你最先想到的那个解释，现实里常常还有别的可能：信息不全、时机不巧、对方状态未知。",
+    "先把吃喝睡顾住，情绪强度往往会自己落一点。",
+    "你不必喜欢这份感受，但可以允许它待一会儿，同时少把推断当成判决书。",
+  ].slice(0, 3);
 }
 
 export function buildCbtGuidance(payload: EmotionPayload): CbtGuidance {
-  const alternatives = pickAlternatives(payload.event, payload.thought);
-  const middleTags = detectMiddlePatterns(payload.thought);
-
+  const scene = detectScene(payload.event, payload.thought);
   return {
-    empathy: buildEmpathy(payload),
-    externalTitle: "外界：尽量可核对的客观事实",
-    externalBody: buildExternalBody(payload),
-    middleTitle: "中界：加戏、灾难化与自动化推断",
-    middleBody: buildMiddleBody(payload),
-    middleTags,
-    bodyBridgeTitle: "身体与情绪：它们在哪里相遇",
-    bodyBridgeBody: buildBodyBridge(payload),
-    alternativesTitle: "认知重构：其它可能的视角（松动「唯一解释」）",
-    alternatives,
-    coexistTitle: "与情绪共处：理解它，而不是赶走它",
-    coexistBody:
-      "当你能把「外界发生了什么」和「中界补了什么剧情」分开，情绪往往不会立刻消失——这很正常。它的强度，很多时候来自「把推断当成了事实」。你愿意多看一眼区分，本身就是在降低威胁感：你可以不喜欢这份感受，但仍然允许它存在一会儿，同时用更温和的方式对待自己。",
-    closing:
-      "我不会替你做决定，也不会要求你「立刻好起来」。若长期困扰或影响生活，建议寻求持证心理咨询师或精神科医生的面对面支持。",
+    p1: buildP1(payload, scene),
+    p2: buildP2(payload, scene),
+    bullets: buildBullets(payload, scene),
   };
 }
